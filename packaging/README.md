@@ -8,3 +8,29 @@ This directory contains auxiliary files used to assemble portable release artifa
 - `windows/` holds Windows-specific packaging notes.
 
 The release workflow in `.github/workflows/release.yml` consumes these files directly.
+
+## Local macOS build
+
+`macos/create_app_bundle.sh` packages a binary that is already built; it does not run cargo.
+From the repository root:
+
+```bash
+cargo build --release -p charger-controller
+./packaging/macos/create_app_bundle.sh --release --dmg --output-dir target/macos
+open target/macos/MC5000Charger.app
+```
+
+This writes `target/macos/MC5000Charger.app` and `MC5000Charger.dmg` for the Mac's own
+architecture. Without `--output-dir` both go to the repository root; without `--release` the
+script takes `target/debug/charger-controller`. Other options:
+
+- `--version <x.y.z>`: the bundle version; defaults to the workspace version in `Cargo.toml`.
+  A leading `v` is dropped, so a release tag can be passed as is.
+- `--binary-path <path>`: another binary, e.g. one built for the other architecture with
+  `cargo build --release -p charger-controller --target x86_64-apple-darwin`
+  (`rustup target add x86_64-apple-darwin` first), found in
+  `target/x86_64-apple-darwin/release/charger-controller`.
+
+The bundle is not signed, so Gatekeeper may block it on another Mac; see
+`macos/README-unsigned.txt`. The release workflow renames the disk image to
+`MC5000Charger-macos-<arch>.dmg`.

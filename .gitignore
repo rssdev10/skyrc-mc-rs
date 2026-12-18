@@ -59,6 +59,7 @@ settings.json
 **/tmp
 *.zip
 *.app
+*.dmg
 **/logs
 
 prompts/

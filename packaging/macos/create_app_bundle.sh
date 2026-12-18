@@ -13,7 +13,7 @@ BUNDLE_NAME="MC5000Charger.app"
 DMG_NAME="MC5000Charger.dmg"
 # Also names the settings folder: keep in sync with MACOS_BUNDLE_ID in charger-controller/src/config_store.rs
 IDENTIFIER="com.mc5000.charger"
-VERSION="0.1.0"
+VERSION=""
 ASSETS_DIR="$SCRIPT_DIR"
 RESOURCE_DIR="$PROJECT_ROOT/img"
 OUTPUT_DIR="$PROJECT_ROOT"
@@ -55,6 +55,17 @@ while [[ $# -gt 0 ]]; do
             ;;
     esac
 done
+
+if [[ -z "$VERSION" ]]; then
+    # The apps' version: `version` under [workspace.package] in the workspace Cargo.toml.
+    VERSION="$(awk -F'"' '/^\[/ { in_pkg = ($0 == "[workspace.package]") } in_pkg && /^version *=/ { print $2; exit }' "$PROJECT_ROOT/Cargo.toml")"
+fi
+# CFBundleShortVersionString must be numeric: a release tag such as v0.3.1 becomes 0.3.1.
+VERSION="${VERSION#v}"
+if [[ -z "$VERSION" ]]; then
+    echo "Version not found: pass --version" >&2
+    exit 1
+fi
 
 if [[ -z "$BINARY_PATH" ]]; then
     BINARY_PATH="$PROJECT_ROOT/target/$BUILD_PROFILE/charger-controller"
@@ -142,6 +153,6 @@ else
     echo "  open $APP_DIR"
     echo ""
     echo "To create a DMG for distribution:"
-    echo "  ./create_app_bundle.sh --release --dmg"
+    echo "  $SCRIPT_DIR/create_app_bundle.sh --release --dmg"
     echo ""
 fi

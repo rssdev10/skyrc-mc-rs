@@ -83,6 +83,7 @@ jobs:
             target: x86_64-apple-darwin
             cli_archive: charger-cli-macos-x86_64.zip
             ui_archive: charger-controller-ui-macos-x86_64.zip
+            dmg: MC5000Charger-macos-x86_64.dmg
             ui_binary: charger-controller
             cli_binary: charger-cli
           - label: macos
@@ -91,6 +92,7 @@ jobs:
             target: aarch64-apple-darwin
             cli_archive: charger-cli-macos-arm64.zip
             ui_archive: charger-controller-ui-macos-arm64.zip
+            dmg: MC5000Charger-macos-arm64.dmg
             ui_binary: charger-controller
             cli_binary: charger-cli
 
@@ -209,6 +211,8 @@ jobs:
             --output-dir dist \
             --binary-path "target/${{ matrix.platform.target }}/release/charger-controller" \
             --version "$APP_VERSION"
+          # Both macOS jobs upload to one release: give each disk image its architecture.
+          mv dist/MC5000Charger.dmg "dist/${{ matrix.platform.dmg }}"
           cp packaging/common/README-ui.txt dist/README-ui.txt
           cp packaging/macos/README-unsigned.txt dist/README-unsigned.txt
           ditto -c -k --sequesterRsrc --keepParent dist/MC5000Charger.app "dist/${{ matrix.platform.ui_archive }}"
@@ -221,7 +225,7 @@ jobs:
           shasum -a 256 "dist/${{ matrix.platform.cli_archive }}" | awk '{print $1}' > "dist/${{ matrix.platform.cli_archive }}.sha256"
           shasum -a 256 "dist/${{ matrix.platform.ui_archive }}" | awk '{print $1}' > "dist/${{ matrix.platform.ui_archive }}.sha256"
           if [[ "${{ runner.os }}" == "macOS" ]]; then
-            shasum -a 256 dist/MC5000Charger.dmg | awk '{print $1}' > dist/MC5000Charger.dmg.sha256
+            shasum -a 256 "dist/${{ matrix.platform.dmg }}" | awk '{print $1}' > "dist/${{ matrix.platform.dmg }}.sha256"
           fi
 
       - name: Generate checksums (Windows)
@@ -250,8 +254,8 @@ jobs:
             dist/${{ matrix.platform.cli_archive }}.sha256
             dist/${{ matrix.platform.ui_archive }}
             dist/${{ matrix.platform.ui_archive }}.sha256
-            dist/MC5000Charger.dmg
-            dist/MC5000Charger.dmg.sha256
+            dist/${{ matrix.platform.dmg }}
+            dist/${{ matrix.platform.dmg }}.sha256
             dist/README-unsigned.txt
 
       - name: Upload controller artifacts
@@ -264,8 +268,8 @@ jobs:
             dist/${{ matrix.platform.cli_archive }}.sha256
             dist/${{ matrix.platform.ui_archive }}
             dist/${{ matrix.platform.ui_archive }}.sha256
-            dist/MC5000Charger.dmg
-            dist/MC5000Charger.dmg.sha256
+            dist/${{ matrix.platform.dmg }}
+            dist/${{ matrix.platform.dmg }}.sha256
             dist/README-unsigned.txt
           if-no-files-found: ignore
           retention-days: 7
