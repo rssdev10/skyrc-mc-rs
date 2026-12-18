@@ -8,8 +8,11 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 CREATE_DMG=false
 BUILD_PROFILE="debug"
-APP_NAME="MC5000 Charger"
-BUNDLE_NAME="MC5000Charger.app"
+# Finder, Dock and disk-image name; the GUI's window title (app.title in locales/en.json).
+APP_NAME="MC5000 Charger Controller"
+# Menu-bar name: CFBundleName, which macOS expects to be at most 15 characters.
+SHORT_NAME="MC5000 Charger"
+BUNDLE_NAME="$APP_NAME.app"
 DMG_NAME="MC5000Charger.dmg"
 # Also names the settings folder: keep in sync with MACOS_BUNDLE_ID in charger-controller/src/config_store.rs
 IDENTIFIER="com.mc5000.charger"
@@ -133,6 +136,7 @@ rm "$APP_DIR/Contents/Resources/icon.png"
 echo "Creating Info.plist..."
 sed \
     -e "s|__APP_NAME__|$APP_NAME|g" \
+    -e "s|__SHORT_NAME__|$SHORT_NAME|g" \
     -e "s|__IDENTIFIER__|$IDENTIFIER|g" \
     -e "s|__VERSION__|$VERSION|g" \
     "$INFO_TEMPLATE" > "$APP_DIR/Contents/Info.plist"
@@ -144,13 +148,18 @@ echo ""
 if [[ "$CREATE_DMG" == true ]]; then
     echo "Creating DMG disk image..."
     rm -f "$DMG_PATH"
-    hdiutil create -volname "$APP_NAME" -srcfolder "$APP_DIR" -ov -format UDZO "$DMG_PATH"
+    # The image shows the app next to a link to /Applications, to drag it there.
+    DMG_STAGE="$(mktemp -d -t mc5000-dmg)"
+    trap 'rm -rf "$DMG_STAGE"' EXIT
+    ditto "$APP_DIR" "$DMG_STAGE/$BUNDLE_NAME"
+    ln -s /Applications "$DMG_STAGE/Applications"
+    hdiutil create -volname "$APP_NAME" -srcfolder "$DMG_STAGE" -ov -format UDZO "$DMG_PATH"
     echo ""
     echo "DMG created: $DMG_PATH"
     echo ""
 else
     echo "To run the app:"
-    echo "  open $APP_DIR"
+    echo "  open \"$APP_DIR\""
     echo ""
     echo "To create a DMG for distribution:"
     echo "  $SCRIPT_DIR/create_app_bundle.sh --release --dmg"

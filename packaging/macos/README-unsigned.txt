@@ -5,8 +5,11 @@ The application has NOT been signed with an Apple Developer Certificate.
 
 === Installing the Application ===
 
-1. Open MC5000Charger.dmg (or extract the app from the zip archive)
-2. Drag MC5000Charger.app to your Applications folder
+1. Open the .dmg (or extract the app from the zip archive)
+2. Drag "MC5000 Charger Controller" onto the Applications folder shown next to it
+
+Upgrading from v0.3.1 or earlier, where the app was called MC5000Charger.app: delete
+MC5000Charger.app from Applications. Your settings and profiles are kept.
 
 === Running the Application for the First Time ===
 
@@ -14,18 +17,18 @@ macOS will warn about the unsigned application. To allow it to run:
 
 METHOD 1: Right-click in Finder (Recommended)
   1. Open Finder and go to Applications
-  2. Right-click on MC5000Charger.app
+  2. Right-click on MC5000 Charger Controller
   3. Click "Open" (not just double-click)
   4. Click "Open" in the confirmation dialog
 
 METHOD 2: Command Line (Terminal)
   1. Open Terminal
-  2. Run: xattr -d com.apple.quarantine ~/Applications/MC5000Charger.app
+  2. Run: xattr -d com.apple.quarantine "/Applications/MC5000 Charger Controller.app"
   3. Then double-click the app normally
 
 METHOD 3: System Preferences (for all warnings)
   1. Open System Preferences → Security & Privacy → General
-  2. Look for "MC5000Charger.app was blocked..."
+  2. Look for "MC5000 Charger Controller was blocked..."
   3. Click "Allow Anyway"
   4. Double-click the app
 
@@ -37,7 +40,7 @@ This is required to communicate with the MC5000 battery charger. Click "OK" to a
 === Running from Terminal ===
 
 You can also run the application from the terminal:
-  ~/Applications/MC5000Charger.app/Contents/MacOS/charger-controller
+  "/Applications/MC5000 Charger Controller.app/Contents/MacOS/charger-controller"
 
 === Troubleshooting ===
 

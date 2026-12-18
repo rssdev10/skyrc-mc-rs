@@ -17,12 +17,13 @@ From the repository root:
 ```bash
 cargo build --release -p charger-controller
 ./packaging/macos/create_app_bundle.sh --release --dmg --output-dir target/macos
-open target/macos/MC5000Charger.app
+open "target/macos/MC5000 Charger Controller.app"
 ```
 
-This writes `target/macos/MC5000Charger.app` and `MC5000Charger.dmg` for the Mac's own
-architecture. Without `--output-dir` both go to the repository root; without `--release` the
-script takes `target/debug/charger-controller`. Other options:
+This writes `target/macos/MC5000 Charger Controller.app` and `MC5000Charger.dmg` for the
+Mac's own architecture. The disk image shows the app next to a link to Applications: open it and
+drag the app there to install. Without `--output-dir` both go to the repository root; without
+`--release` the script takes `target/debug/charger-controller`. Other options:
 
 - `--version <x.y.z>`: the bundle version; defaults to the workspace version in `Cargo.toml`.
   A leading `v` is dropped, so a release tag can be passed as is.

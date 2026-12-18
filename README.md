@@ -30,8 +30,8 @@ This project results from reverse‑engineering the SkyRC Android application's 
   [`skyrc-mc5000`](https://crates.io/crates/skyrc-mc5000) library on crates.io lets you build
   your own tools.
 
-Names: the repository is `skyrc-mc-rs`; the GUI is `charger-controller` (`MC5000Charger.app`
-on macOS); the CLI is `charger-cli`; the library is `skyrc-mc5000`.
+Names: the repository is `skyrc-mc-rs`; the GUI is `charger-controller` (`MC5000 Charger
+Controller.app` on macOS); the CLI is `charger-cli`; the library is `skyrc-mc5000`.
 
 ## Download
 
@@ -45,8 +45,10 @@ Get the latest release from the
 | macOS, Intel | `MC5000Charger-macos-x86_64.dmg` or `charger-controller-ui-macos-x86_64.zip` | `charger-cli-macos-x86_64.zip` |
 | Linux, x86-64 | `charger-controller-ui-linux-x86_64.zip` | `charger-cli-linux-x86_64.zip` |
 
-The macOS zips hold `MC5000Charger.app`. Releases up to v0.3.1 have a single `MC5000Charger.dmg`,
-an Intel build; on Apple Silicon use the `-arm64.zip` from those releases.
+Open the `.dmg` and drag the app onto the Applications folder next to it; the macOS zips hold
+the same `MC5000 Charger Controller.app`. Releases up to v0.3.1 named it `MC5000Charger.app`
+(delete that copy after upgrading; settings are kept) and have a single `MC5000Charger.dmg`, an
+Intel build: on Apple Silicon use the `-arm64.zip` from those releases.
 
 Each file has a `.sha256` checksum next to it. The computer needs Bluetooth LE. The macOS builds
 are not signed; see `README-unsigned.txt` in the release. Close the official SkyRC app on your
@@ -394,7 +396,7 @@ Generated assets are separated into:
 - `skyrc-mc5000` crate package
 - `charger-cli` portable archives for Linux, Windows, and macOS
 - `charger-controller` portable archives for Linux and Windows (`charger-controller-ui-*.zip`)
-- `MC5000Charger.app` zipped bundle (`charger-controller-ui-macos-*.zip`) and `MC5000Charger-macos-<arch>.dmg` for macOS
+- `MC5000 Charger Controller.app` zipped bundle (`charger-controller-ui-macos-*.zip`) and `MC5000Charger-macos-<arch>.dmg` for macOS
 
 Packaging metadata and auxiliary files live in `packaging/`, including the macOS bundling script at `packaging/macos/create_app_bundle.sh`.
 

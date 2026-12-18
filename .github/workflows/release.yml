@@ -215,7 +215,7 @@ jobs:
           mv dist/MC5000Charger.dmg "dist/${{ matrix.platform.dmg }}"
           cp packaging/common/README-ui.txt dist/README-ui.txt
           cp packaging/macos/README-unsigned.txt dist/README-unsigned.txt
-          ditto -c -k --sequesterRsrc --keepParent dist/MC5000Charger.app "dist/${{ matrix.platform.ui_archive }}"
+          ditto -c -k --sequesterRsrc --keepParent "dist/MC5000 Charger Controller.app" "dist/${{ matrix.platform.ui_archive }}"
 
       - name: Generate checksums
         if: runner.os != 'Windows'
