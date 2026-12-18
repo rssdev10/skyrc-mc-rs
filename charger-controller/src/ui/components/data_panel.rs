@@ -1,117 +1,194 @@
+//! The recording: the data bar under the graph and the event stream.
+//!
+//! The bar sums up what is recorded (time span and sample count), exports it to CSV and
+//! deletes it after a confirmation. Its Graph | Events switch shows the event stream, the
+//! latest samples as a table, in the graph's place.
+
+use chrono::Local;
 use iced::{
-    Element, Length, widget::{button, column, container, row as iced_row, rule, scrollable, space::horizontal, text}
+    widget::{button, column, container, pick_list, row, scrollable, text, tooltip},
+    Alignment, Color, Element, Length,
 };
+use std::time::Duration;
 
+use super::graph_panel::fmt_duration;
 use crate::app::AppMessage;
-use crate::i18n::t;
 use crate::data::DataLogger;
+use crate::export::ExportMode;
+use crate::i18n::t;
+use crate::ui::DataBarState;
 
-pub fn view(data_logger: &DataLogger, show_detailed_stats: bool) -> Element<'_, AppMessage> {
-    let stats = data_logger.get_statistics();
-    let aligned_row_count = data_logger.get_time_aligned_data().len();
-    
-    // Header with measurement count
-    let measurement_count = text(format!(
-        "{}: {}",
-        t!("label.total_samples"),
-        stats.total_measurements
-    ));
-    
-    let aligned_info = text(format!(
-        "{}: {} ({})",
-        t!("label.aligned_rows"),
-        aligned_row_count,
-        t!("label.for_export")
-    )).size(12);
+/// Samples the event stream lists, newest first.
+const EVENT_ROWS: usize = 200;
+const BAR_TEXT: f32 = 12.0;
 
-    let time_range = if let (Some(oldest), Some(newest)) = 
-        (stats.oldest_measurement, stats.newest_measurement) {
-        let duration = newest - oldest;
-        text(format!(
-            "{}: {}m {}s",
-            t!("label.recording_duration"),
-            duration.num_minutes(),
-            duration.num_seconds() % 60
-        ))
-    } else {
-        text(t!("label.no_data").to_string())
-    };
-
-    // Export controls
-    let export_controls = iced_row![
-        column![
-            button(text(t!("btn.export_csv").to_string()))
-                .on_press(AppMessage::ExportAllSamples),
-            
-            button(text(t!("btn.export_aligned").to_string()))
-                .on_press(AppMessage::ExportTimeAligned),
-        ].spacing(10),
-        horizontal(),
-        button(text(t!("btn.clear_data").to_string()))
-            .on_press(AppMessage::ClearData)
-            .style(button::danger),
-    ]
-    .spacing(10)
-    .align_y(iced::alignment::Vertical::Center);
-
-    // Toggle button for event stream log
-    let toggle_text = if show_detailed_stats {
-        format!("▼ {}", t!("btn.hide_events"))
-    } else {
-        format!("▶ {}", t!("btn.show_events"))
-    };
-    let toggle_button = button(text(toggle_text).size(12))
-        .on_press(AppMessage::ToggleDetailedStats)
-        .style(button::secondary);
-
-    // Build the main content
-    let mut content_elements: Vec<Element<AppMessage>> = vec![
-        text(t!("label.data_statistics").to_string()).size(16).into(),
-        measurement_count.into(),
-        aligned_info.into(),
-        time_range.into(),
-        rule::horizontal(1).into(),
-        export_controls.into(),
-        rule::horizontal(1).into(),
-        toggle_button.into(),
-    ];
-
-    // Event stream log (hidden by default, shown when toggled)
-    if show_detailed_stats {
-        let stream_header = text(format!("{}:", t!("label.event_stream"))).size(14);
-        
-        // Show last 50 individual measurements
-        let recent_measurements = data_logger.get_recent_measurements(50);
-        let stream_rows = column(
-            recent_measurements.iter().rev().map(|m| {
-                iced_row![
-                    text(m.timestamp.format("%H:%M:%S.%3f").to_string()).size(10).width(Length::Fixed(100.0)),
-                    text(format!("{} {}", t!("label.slot"), m.slot_id.0 + 1)).size(10).width(Length::Fixed(50.0)),
-                    text(format!("{:.3}V", m.voltage)).size(10).width(Length::Fixed(60.0)),
-                    text(m.current.map_or_else(|| "—".to_string(), |ma| format!("{ma:.0}mA"))).size(10).width(Length::Fixed(60.0)),
-                    text(&m.state).size(10).width(Length::Fixed(80.0)),
-                ]
-                .spacing(5)
-                .into()
+/// Graph | Events: what the graph area shows. The active side is highlighted.
+pub fn view_switch<'a>(show_events: bool) -> Element<'a, AppMessage> {
+    let side = |label: String, active: bool, show: bool| {
+        button(text(label).size(BAR_TEXT))
+            .on_press(AppMessage::ShowEvents(show))
+            .style(if active {
+                button::primary
+            } else {
+                button::secondary
             })
-            .collect::<Vec<Element<AppMessage>>>()
-        )
-        .spacing(1);
-        
-        content_elements.push(stream_header.into());
-        content_elements.push(
-            scrollable(stream_rows)
-                .height(Length::Fixed(200.0))
-                .into()
-        );
+            .padding([2, 8])
+    };
+    row![
+        side(t!("data.view_graph").to_string(), !show_events, false),
+        side(t!("data.view_events").to_string(), show_events, true),
+    ]
+    .spacing(1)
+    .into()
+}
+
+/// The recording's summary, Export… with its CSV format, and Delete all….
+/// `recording`: the app is connected, so new samples are coming in.
+pub fn bar<'a>(
+    data_logger: &'a DataLogger,
+    state: DataBarState,
+    recording: bool,
+) -> Element<'a, AppMessage> {
+    let stats = data_logger.get_statistics();
+    let has_data = stats.total_measurements > 0;
+
+    if state.confirm_delete {
+        return row![
+            text(t!("data.delete_confirm", count = stats.total_measurements).to_string())
+                .size(BAR_TEXT),
+            button(text(t!("btn.delete").to_string()).size(BAR_TEXT))
+                .on_press(AppMessage::ClearData)
+                .style(button::danger)
+                .padding([2, 8]),
+            button(text(t!("btn.cancel").to_string()).size(BAR_TEXT))
+                .on_press(AppMessage::ClearDataCancel)
+                .style(button::secondary)
+                .padding([2, 8]),
+        ]
+        .spacing(6)
+        .align_y(Alignment::Center)
+        .into();
     }
 
-    container(
-        column(content_elements)
-            .spacing(8)
-            .padding(15)
+    // ● red while samples are coming in, grey otherwise.
+    let dot_color = if recording {
+        Color::from_rgb(0.9, 0.25, 0.25)
+    } else {
+        Color::from_rgb(0.5, 0.5, 0.5)
+    };
+    // Duration and count in the bar; the clock times in its tooltip, to keep the bar short.
+    let (summary, span) = match (stats.oldest_measurement, stats.newest_measurement) {
+        (Some(oldest), Some(newest)) => (
+            format!(
+                "{} · {}",
+                fmt_duration((newest - oldest).num_seconds()),
+                t!("data.samples", count = stats.total_measurements),
+            ),
+            Some(format!(
+                "{} – {}",
+                oldest.with_timezone(&Local).format("%H:%M:%S"),
+                newest.with_timezone(&Local).format("%H:%M:%S"),
+            )),
+        ),
+        _ => (t!("label.no_data").to_string(), None),
+    };
+    let summary: Element<'a, AppMessage> = match span {
+        Some(span) => hint(text(summary).size(BAR_TEXT), span),
+        None => text(summary).size(BAR_TEXT).into(),
+    };
+
+    let format_pick = pick_list(
+        ExportMode::ALL,
+        Some(state.export_mode),
+        AppMessage::ExportModeChanged,
     )
-    .style(container::bordered_box)
-    .width(Length::FillPortion(1))
+    .text_size(BAR_TEXT)
+    .padding([2, 6]);
+    let format_pick = hint(format_pick, t!("data.export_tooltip").to_string());
+
+    // Nothing recorded: nothing to export or delete.
+    let export = button(text(t!("data.export").to_string()).size(BAR_TEXT))
+        .on_press_maybe(has_data.then_some(AppMessage::ExportCsv))
+        .padding([2, 8]);
+    let delete = button(text(t!("data.delete").to_string()).size(BAR_TEXT))
+        .on_press_maybe(has_data.then_some(AppMessage::ClearDataRequest))
+        .style(button::danger)
+        .padding([2, 8]);
+    let delete = hint(delete, t!("data.delete_tooltip").to_string());
+
+    row![
+        text("●").size(BAR_TEXT).color(dot_color),
+        summary,
+        format_pick,
+        export,
+        delete,
+    ]
+    .spacing(6)
+    .align_y(Alignment::Center)
+    .into()
+}
+
+/// `content` with a tooltip above it.
+fn hint<'a>(content: impl Into<Element<'a, AppMessage>>, tip: String) -> Element<'a, AppMessage> {
+    tooltip(
+        content,
+        container(text(tip).size(BAR_TEXT))
+            .padding(5)
+            .style(container::rounded_box),
+        tooltip::Position::Top,
+    )
+    .delay(Duration::from_millis(500))
+    .into()
+}
+
+/// The event stream: the latest samples of all slots, newest first.
+pub fn events(data_logger: &DataLogger) -> Element<'_, AppMessage> {
+    let recent = data_logger.get_recent_measurements(EVENT_ROWS);
+    if recent.is_empty() {
+        return container(text(t!("label.no_data").to_string()))
+            .center(Length::Fill)
+            .into();
+    }
+
+    let cell = |s: String, width: f32| text(s).size(BAR_TEXT).width(Length::Fixed(width));
+    let header = row![
+        cell(t!("label.time").to_string(), 110.0),
+        cell(t!("label.slot").to_string(), 60.0),
+        cell(t!("label.voltage").to_string(), 80.0),
+        cell(t!("label.current").to_string(), 80.0),
+        cell(t!("data.state").to_string(), 120.0),
+    ]
+    .spacing(8);
+    let rows = column(recent.iter().rev().map(|m| {
+        row![
+            cell(
+                m.timestamp
+                    .with_timezone(&Local)
+                    .format("%H:%M:%S%.3f")
+                    .to_string(),
+                110.0
+            ),
+            cell(format!("{}", m.slot_id.0 + 1), 60.0),
+            cell(format!("{:.3} V", m.voltage), 80.0),
+            cell(
+                m.current
+                    .map_or_else(|| "—".to_string(), |ma| format!("{ma:.0} mA")),
+                80.0
+            ),
+            cell(m.state.clone(), 120.0),
+        ]
+        .spacing(8)
+        .into()
+    }))
+    .spacing(1);
+
+    column![
+        header,
+        scrollable(rows).width(Length::Fill).height(Length::Fill),
+    ]
+    .spacing(4)
+    .padding(5)
+    .width(Length::Fill)
+    .height(Length::Fill)
     .into()
 }

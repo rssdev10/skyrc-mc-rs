@@ -40,10 +40,10 @@ Get the latest release from the
 
 | System | GUI | CLI |
 |--------|-----|-----|
-| Windows 10/11, x86-64 | `charger-controller-ui-windows-x86_64.zip` | `charger-cli-windows-x86_64.zip` |
-| macOS, Apple Silicon | `MC5000Charger-macos-arm64.dmg` or `charger-controller-ui-macos-arm64.zip` | `charger-cli-macos-arm64.zip` |
-| macOS, Intel | `MC5000Charger-macos-x86_64.dmg` or `charger-controller-ui-macos-x86_64.zip` | `charger-cli-macos-x86_64.zip` |
-| Linux, x86-64 | `charger-controller-ui-linux-x86_64.zip` | `charger-cli-linux-x86_64.zip` |
+| Windows 10/11, x86-64 | `skyrc-mc5000-charger-controller-windows-x86_64.zip` | `skyrc-mc5000-charger-cli-windows-x86_64.zip` |
+| macOS, Apple Silicon | `skyrc-mc5000-charger-controller-macos-arm64.dmg` (or `.zip`) | `skyrc-mc5000-charger-cli-macos-arm64.zip` |
+| macOS, Intel | `skyrc-mc5000-charger-controller-macos-x86_64.dmg` (or `.zip`) | `skyrc-mc5000-charger-cli-macos-x86_64.zip` |
+| Linux, x86-64 | `skyrc-mc5000-charger-controller-linux-x86_64.zip` | `skyrc-mc5000-charger-cli-linux-x86_64.zip` |
 
 Open the `.dmg` and drag the app onto the Applications folder next to it; the macOS zips hold
 the same `MC5000 Charger Controller.app`. Releases up to v0.3.1 named it `MC5000Charger.app`
@@ -395,8 +395,14 @@ Generated assets are separated into:
 
 - `skyrc-mc5000` crate package
 - `charger-cli` portable archives for Linux, Windows, and macOS
-- `charger-controller` portable archives for Linux and Windows (`charger-controller-ui-*.zip`)
-- `MC5000 Charger Controller.app` zipped bundle (`charger-controller-ui-macos-*.zip`) and `MC5000Charger-macos-<arch>.dmg` for macOS
+  (`skyrc-mc5000-charger-cli-<os>-<arch>.zip`)
+- `charger-controller` portable archives for Linux and Windows
+  (`skyrc-mc5000-charger-controller-<os>-<arch>.zip`)
+- `MC5000 Charger Controller.app` zipped bundle (`skyrc-mc5000-charger-controller-macos-<arch>.zip`)
+  and `skyrc-mc5000-charger-controller-macos-<arch>.dmg` for macOS
+
+Each archive unpacks into a folder of its own name. Releases up to v0.3.1 used shorter names
+(`charger-controller-ui-*`, `charger-cli-*`, `MC5000Charger*.dmg`).
 
 Packaging metadata and auxiliary files live in `packaging/`, including the macOS bundling script at `packaging/macos/create_app_bundle.sh`.
 

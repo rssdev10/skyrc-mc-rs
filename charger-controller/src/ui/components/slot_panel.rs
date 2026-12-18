@@ -10,7 +10,7 @@ use crate::slot::{Slot, SlotState, TaskConfig, TaskType, BatteryChemistry};
 
 // Per-slot UI state is passed through as separate values, as in `ui::main_view`.
 #[allow(clippy::too_many_arguments)]
-pub fn view<'a>(slot: &'a Slot, config: Option<&'a TaskConfig>, is_configuring: bool, is_connected: bool, is_selected: bool, slot_index: usize, cmd_pending: bool, notice: Option<&'a str>) -> Element<'a, AppMessage> {
+pub fn view<'a>(slot: &'a Slot, config: Option<&'a TaskConfig>, is_configuring: bool, is_connected: bool, is_selected: bool, slot_index: usize, cmd_pending: bool, notice: Option<&'a str>, height: f32) -> Element<'a, AppMessage> {
     if is_configuring {
         return config_dialog_view(slot, config);
     }
@@ -145,7 +145,6 @@ pub fn view<'a>(slot: &'a Slot, config: Option<&'a TaskConfig>, is_configuring: 
             .into()
     };
 
-    // Fixed-height content column
     // Why Auto/Smart skipped or limited this cell, or why a command failed.
     let notice_line = notice.map(|message| {
         text(message.to_string()).size(11).color(iced::Color::from_rgb(0.95, 0.6, 0.1))
@@ -159,7 +158,7 @@ pub fn view<'a>(slot: &'a Slot, config: Option<&'a TaskConfig>, is_configuring: 
     ]
     .spacing(8)
     .padding(10)
-    .height(Length::Fixed(240.0));
+    .height(Length::Fixed(height));
 
     // Determine slot color for selection border
     let slot_color = match slot_index {

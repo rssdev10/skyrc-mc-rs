@@ -31,7 +31,8 @@ ChargerApp (state machine)
 - Bluetooth lifecycle (scan, connect, disconnect): `BluetoothScanComplete`, `QuickScanResult`,
   `Connected`, `ConnectionLost`
 - Slot operations (start/stop tasks, config changes); their outcome arrives as `CommandFinished`
-- UI interactions (slot selection, config dialog, export)
+- UI interactions (slot selection, config dialog, Graph | Events `ShowEvents`, export
+  `ExportCsv` / `ExportModeChanged`, delete `ClearDataRequest` → `ClearData` / `ClearDataCancel`)
 - Background events: `Tick` (UI timer only), `StatusReceived` (decoded slot status)
 - `Control` (one line from the headless control channel)
 
@@ -56,13 +57,20 @@ the affected slots to `Error`.
 │ │Progress│ │Progress│ │Progress│ │Progress│           │
 │ └────────┘ └────────┘ └────────┘ └────────┘           │
 ├──────────────────────────────────────────────────────────┤
-│ Data panel │ Graph of the selected slot (fills the rest) │
-│ (stats,    │                                              │
-│  export)   │ [∞ Infinite] [Clear graph]  Recorded: 14m52s │
+│ Graph of the selected slot, or the event stream          │
+│ (full width, fills the rest)                             │
+│                                                          │
+│ [Graph|Events]  [∞ Infinite] [Clear]                     │
+│     ● 14m52s · 3412 samples [Per second ▾] [Export…] [Delete all…] │
 └──────────────────────────────────────────────────────────┘
 ```
 
+The last two lines are one bar under the graph (wrapped here to fit). It fits the minimum
+window width (1000 px) in every language, in Roll mode too.
+
 - Slot panels with battery inserted (voltage > 0) are rendered with a lighter background.
+- Slot cards are as tall as their readings and button (216 px). While any slot shows a notice,
+  all four are 240 px, so they stay equally tall.
 - The ⚙ Settings button opens a full-page settings view (theme, BT persistence, about).
 - Auto and SmartCharge buttons are disabled for 5 seconds after clicking (cooldown).
 - **Auto** detects each idle cell's chemistry from its resting voltage and starts charging right
@@ -116,9 +124,11 @@ mA). Source: `src/ui/components/graph_panel.rs`; it works like the EL15 controll
   (window field + Set, at least 10 s, default 600 s), labelled relative to now (`-2m05s` … `0`);
   a partly filled window draws on the right. Infinite shows everything recorded, labelled with
   wall-clock times, and holds still when no data arrives. Toggling never adds or removes data.
-- **Clear graph** (red, like the other destructive buttons) hides what is recorded so far from the graph in both modes. It deletes
-  nothing: CSV exports still contain it. The data panel's Clear Record Data deletes the data
-  and resets this.
+- **Clear** (red, like the other destructive buttons) hides what is recorded so far from the
+  graph in both modes, e.g. after a new cell is inserted. It first asks in the bar, "Clear the
+  graph? The data recorded so far stays in the recording and in CSV exports.", with Clear and
+  Cancel. It deletes nothing: CSV exports still contain the data. The data bar's Delete all…
+  deletes the data and resets this.
 - The unit is written on the line of each scale's top value, in its trace's color: **V** left
   of the voltage value, **mA** right of the current value.
 - **Scaling:** both axes fit the visible samples (5 % padding; at least 0.1 V and 100 mA tall,
@@ -135,9 +145,33 @@ mA). Source: `src/ui/components/graph_panel.rs`; it works like the EL15 controll
   live samples. A finished program is filled only if the app saw it run, since its start time
   is otherwise unknown. Headless snapshots report the samples added as `history_samples`, and a
   `{"event": "history"}` line is emitted.
+- The graph's controls (Roll / Infinite, the Roll window, Clear) sit in the data bar,
+  set apart from the Graph | Events switch, and are hidden while the event stream is shown.
 - The data model behind it (`src/data.rs`): one time-ordered sample list per slot. Each sample
   records its source (`live` or `charger_history`); the all-samples CSV has a `source` column,
   and an unknown current is exported as an empty cell.
+
+### Data bar and event stream
+
+The bar under the graph (`src/ui/components/data_panel.rs`) handles the recording: every
+sample the app has received or read from the charger's history since it started, for all slots.
+
+- **Graph | Events** switches the area above between the graph and the event stream: the
+  latest 200 samples of all slots, newest first (time, slot, voltage, current, state).
+- **Summary:** ● (red while connected, so samples are coming in; grey otherwise), the
+  recording's duration and sample count, or "No data recorded". Its tooltip gives the first and
+  last time.
+- **Export…** writes the CSV format picked next to it, saved in the settings (`export_mode`):
+  *Per second* (`TimeAligned`, the default: one row a second, the four slots side by side) or
+  *Every sample* (`AllSamples`: every reading with its `source`). The picker's tooltip explains
+  both.
+- **Delete all…** (red; tooltip: everything recorded since the app started, all slots) asks in
+  the bar, "Delete all N recorded samples? This cannot be undone.", with Delete and Cancel.
+  Delete empties the recording and resets Clear. To only tidy the graph, e.g. after inserting a
+  new cell, use Clear instead.
+- While Clear or Delete all… asks, the bar shows only the switch and that question. Asking one
+  withdraws the other; switching to Events withdraws Clear's.
+- Export and Delete all… are disabled, and Clear asks nothing, while nothing is recorded.
 
 ### Config Dialog (modal overlay)
 
@@ -157,7 +191,7 @@ Appears when configuring a slot. Fields:
 | `src/ui/components/device_panel.rs` | Bluetooth device list + connect button + settings gear |
 | `src/ui/components/slot_panel.rs` | Per-slot status display + controls (highlights battery presence) |
 | `src/ui/components/graph_panel.rs` | Time-axis voltage/current graph: Roll/Infinite, Clear, decimation |
-| `src/ui/components/data_panel.rs` | Data statistics + export buttons |
+| `src/ui/components/data_panel.rs` | Data bar (summary, export, delete) and the event stream |
 | `src/ui/components/config_dialog.rs` | Battery configuration dialog |
 | `src/ui/components/settings_dialog.rs` | Settings page (theme, BT persistence, about/repo info) |
 | `src/ui/message.rs` | Re-exports AppMessage |

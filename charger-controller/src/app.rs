@@ -51,7 +51,12 @@ pub enum AppMessage {
     StopTask(SlotId),
     ExportData,
     FileSelected(Option<std::path::PathBuf>),
+    /// Delete every recorded sample (the confirmation's Delete button).
     ClearData,
+    /// Delete all…: ask for confirmation in the data bar.
+    ClearDataRequest,
+    /// Cancel in the delete confirmation.
+    ClearDataCancel,
     ConfigureSlot(SlotId),
     UpdateSlotChemistry(SlotId, BatteryChemistry),
     UpdateSlotTaskType(SlotId, TaskType),
@@ -97,8 +102,13 @@ pub enum AppMessage {
     SimpleAutoCharge,  // Simple auto: detect Li-Ion/NiMH, charge at 500mA
     SmartChargeAll,    // Smart charge: detect chemistry, measure resistance, optimize current
     StopAllSlots,      // Stop all active slots
-    // Data statistics messages
-    ToggleDetailedStats,  // Toggle detailed per-slot sample stream visibility
+    // Data bar messages
+    /// Graph | Events switch: show the event stream (true) or the graph in the graph area.
+    ShowEvents(bool),
+    /// Export… button: writes the CSV chosen in the settings' `export_mode`.
+    ExportCsv,
+    /// The export format picked next to the Export button.
+    ExportModeChanged(crate::export::ExportMode),
     ExportTimeAligned,    // Export time-aligned CSV (default)
     ExportAllSamples,     // Export all individual samples CSV
     FileSelectedTimeAligned(Option<std::path::PathBuf>),
@@ -121,8 +131,12 @@ pub enum AppMessage {
     GraphWindowInput(String),
     /// Graph: apply the Roll window field.
     GraphWindowApply,
-    /// Graph: hide what is recorded so far (kept for export).
+    /// Graph: hide what is recorded so far (kept for export); the confirmation's Clear button.
     GraphClear,
+    /// Clear: ask for confirmation in the bar.
+    GraphClearRequest,
+    /// Cancel in the Clear confirmation.
+    GraphClearCancel,
 }
 
 /// What a voltage-history request was for: the slot (0-3), the program it belongs to and
@@ -190,7 +204,12 @@ pub struct ChargerApp {
     slot_error_codes: [u8; 4],
     /// Smart charge probes waiting for the charger to report internal resistance.
     smart_probes: [Option<SmartProbe>; 4],  // Slots waiting for resistance measurement in auto-charge mode
-    show_detailed_stats: bool,  // Toggle for detailed per-slot sample stream
+    /// The graph area shows the event stream instead of the graph.
+    show_events: bool,
+    /// The data bar asks to confirm deleting the recording.
+    confirm_delete: bool,
+    /// The data bar asks to confirm clearing the graph.
+    confirm_clear_graph: bool,
     settings: crate::settings::Settings,
     show_settings: bool,
     profile_store: crate::profiles::ProfileStore,
@@ -410,7 +429,9 @@ impl ChargerApp {
             quit_deadline: None,
             slot_notices: [None, None, None, None],
             slot_error_codes: [0; 4],
-            show_detailed_stats: false,  // Default: hide detailed per-slot stream
+            show_events: false,
+            confirm_delete: false,
+            confirm_clear_graph: false,
             settings,
             show_settings: false,
             profile_store,
@@ -463,6 +484,7 @@ impl ChargerApp {
             }
             None => full_scan_task(),
         };
+
 
         (app, startup_task)
     }
@@ -2072,8 +2094,23 @@ impl ChargerApp {
                 Task::none()
             }
             
-            AppMessage::ToggleDetailedStats => {
-                self.show_detailed_stats = !self.show_detailed_stats;
+            AppMessage::ShowEvents(show) => {
+                self.show_events = show;
+                // The Clear question belongs to the graph's controls, hidden with Events.
+                if show {
+                    self.confirm_clear_graph = false;
+                }
+                Task::none()
+            }
+
+            AppMessage::ExportCsv => match self.settings.export_mode {
+                crate::export::ExportMode::TimeAligned => self.update(AppMessage::ExportTimeAligned),
+                crate::export::ExportMode::AllSamples => self.update(AppMessage::ExportAllSamples),
+            },
+
+            AppMessage::ExportModeChanged(mode) => {
+                self.settings.export_mode = mode;
+                let _ = crate::settings::save(&self.settings);
                 Task::none()
             }
             
@@ -2110,6 +2147,7 @@ impl ChargerApp {
             }
 
             AppMessage::GraphClear => {
+                self.confirm_clear_graph = false;
                 self.graph_epoch = Some(Utc::now());
                 Task::none()
             }
@@ -2117,6 +2155,31 @@ impl ChargerApp {
             AppMessage::ClearData => {
                 self.data_logger.clear();
                 self.graph_epoch = None;
+                self.confirm_delete = false;
+                Task::none()
+            }
+
+            // One question at a time: asking one cancels the other. Nothing recorded:
+            // nothing to delete or clear, so no question either.
+            AppMessage::ClearDataRequest => {
+                self.confirm_delete = self.data_logger.len() > 0;
+                self.confirm_clear_graph = false;
+                Task::none()
+            }
+
+            AppMessage::GraphClearRequest => {
+                self.confirm_clear_graph = self.data_logger.len() > 0;
+                self.confirm_delete = false;
+                Task::none()
+            }
+
+            AppMessage::GraphClearCancel => {
+                self.confirm_clear_graph = false;
+                Task::none()
+            }
+
+            AppMessage::ClearDataCancel => {
+                self.confirm_delete = false;
                 Task::none()
             }
             
@@ -2188,7 +2251,11 @@ impl ChargerApp {
             self.scanning,
             self.selected_slot,
             &self.config_dialog_state,
-            self.show_detailed_stats,
+            ui::DataBarState {
+                show_events: self.show_events,
+                confirm_delete: self.confirm_delete,
+                export_mode: self.settings.export_mode,
+            },
             &self.profile_store,
             self.buttons_locked(),
             &self.slot_command_pending,
@@ -2198,6 +2265,7 @@ impl ChargerApp {
                 window_s: self.settings.graph_window_s,
                 window_input: &self.graph_window_input,
                 epoch: self.graph_epoch,
+                confirm_clear: self.confirm_clear_graph,
             },
         )
     }
@@ -2315,20 +2383,92 @@ mod tests {
         assert!(app.selected_device.is_none());
         assert!(app.session.is_none());
         assert!(app.config_dialog_state.is_none());
-        assert!(!app.show_detailed_stats);
+        assert!(!app.show_events);
+        assert!(!app.confirm_delete);
         for slot in &app.slots {
             assert_eq!(slot.state, SlotState::Idle);
         }
     }
 
     #[test]
-    fn test_toggle_detailed_stats() {
+    fn test_graph_events_switch() {
         let mut app = create_test_app();
-        assert!(!app.show_detailed_stats);
-        let _ = app.update(AppMessage::ToggleDetailedStats);
-        assert!(app.show_detailed_stats);
-        let _ = app.update(AppMessage::ToggleDetailedStats);
-        assert!(!app.show_detailed_stats);
+        assert!(!app.show_events);
+        let _ = app.update(AppMessage::ShowEvents(true));
+        assert!(app.show_events);
+        let _ = app.update(AppMessage::ShowEvents(true));
+        assert!(app.show_events, "pressing the active side keeps it");
+        let _ = app.update(AppMessage::ShowEvents(false));
+        assert!(!app.show_events);
+    }
+
+    #[test]
+    fn delete_recording_asks_first_and_only_when_there_is_data() {
+        let mut app = create_test_app();
+        let _ = app.update(AppMessage::ClearDataRequest);
+        assert!(!app.confirm_delete, "nothing recorded: nothing to confirm");
+
+        app.data_logger
+            .add_measurement(crate::data::MeasurementPoint::new(SlotId(0), 1.3, 200.0));
+        let _ = app.update(AppMessage::ClearDataRequest);
+        assert!(app.confirm_delete);
+        assert_eq!(app.data_logger.len(), 1, "asking deletes nothing");
+
+        let _ = app.update(AppMessage::ClearDataCancel);
+        assert!(!app.confirm_delete);
+        assert_eq!(app.data_logger.len(), 1, "cancel keeps the data");
+
+        let _ = app.update(AppMessage::ClearDataRequest);
+        let _ = app.update(AppMessage::ClearData);
+        assert!(!app.confirm_delete);
+        assert_eq!(app.data_logger.len(), 0);
+    }
+
+    #[test]
+    fn clear_graph_asks_first_and_keeps_the_data() {
+        let mut app = create_test_app();
+        let _ = app.update(AppMessage::GraphClearRequest);
+        assert!(!app.confirm_clear_graph, "nothing recorded: nothing to confirm");
+
+        app.data_logger
+            .add_measurement(crate::data::MeasurementPoint::new(SlotId(0), 1.3, 200.0));
+        let _ = app.update(AppMessage::GraphClearRequest);
+        assert!(app.confirm_clear_graph);
+        assert!(app.graph_epoch.is_none(), "asking clears nothing");
+        let _ = app.view();
+
+        let _ = app.update(AppMessage::GraphClearCancel);
+        assert!(!app.confirm_clear_graph);
+        assert!(app.graph_epoch.is_none(), "cancel clears nothing");
+
+        // Asking for one confirmation withdraws the other.
+        let _ = app.update(AppMessage::GraphClearRequest);
+        let _ = app.update(AppMessage::ClearDataRequest);
+        assert!(app.confirm_delete && !app.confirm_clear_graph);
+        let _ = app.update(AppMessage::GraphClearRequest);
+        assert!(app.confirm_clear_graph && !app.confirm_delete);
+
+        let _ = app.update(AppMessage::ShowEvents(true));
+        assert!(!app.confirm_clear_graph, "Events hides the graph's question: withdrawn");
+        let _ = app.update(AppMessage::ShowEvents(false));
+        let _ = app.update(AppMessage::GraphClearRequest);
+
+        let _ = app.update(AppMessage::GraphClear);
+        assert!(!app.confirm_clear_graph);
+        assert!(app.graph_epoch.is_some());
+        assert_eq!(app.data_logger.len(), 1, "the graph hides data, the recording keeps it");
+    }
+
+    #[test]
+    fn export_mode_is_kept_in_the_settings() {
+        use crate::export::ExportMode;
+        let mut app = create_test_app();
+        for mode in ExportMode::ALL {
+            let _ = app.update(AppMessage::ExportModeChanged(mode));
+            assert_eq!(app.settings.export_mode, mode);
+            // The view passes the mode to the data bar.
+            let _ = app.view();
+        }
     }
 
     #[test]
