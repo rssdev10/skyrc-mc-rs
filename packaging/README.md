@@ -34,4 +34,4 @@ drag the app there to install. Without `--output-dir` both go to the repository 
 
 The bundle is not signed, so Gatekeeper may block it on another Mac; see
 `macos/README-unsigned.txt`. The release workflow renames the disk image to
-`MC5000Charger-macos-<arch>.dmg`.
+`skyrc-mc5000-charger-controller-macos-<arch>.dmg`.

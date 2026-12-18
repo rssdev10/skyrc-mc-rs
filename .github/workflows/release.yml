@@ -48,7 +48,7 @@ jobs:
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v7
         with:
-          name: skyrc-mc5000
+          name: skyrc-mc5000-crate
           path: |
             dist/${{ steps.protocol.outputs.crate_name }}
             dist/${{ steps.protocol.outputs.crate_name }}.sha256
@@ -65,34 +65,34 @@ jobs:
             arch: x86_64
             runner: ubuntu-24.04
             target: x86_64-unknown-linux-gnu
-            cli_archive: charger-cli-linux-x86_64.zip
-            ui_archive: charger-controller-ui-linux-x86_64.zip
+            cli_package: skyrc-mc5000-charger-cli-linux-x86_64
+            ui_package: skyrc-mc5000-charger-controller-linux-x86_64
             ui_binary: charger-controller
             cli_binary: charger-cli
           - label: windows
             arch: x86_64
             runner: windows-latest
             target: x86_64-pc-windows-msvc
-            cli_archive: charger-cli-windows-x86_64.zip
-            ui_archive: charger-controller-ui-windows-x86_64.zip
+            cli_package: skyrc-mc5000-charger-cli-windows-x86_64
+            ui_package: skyrc-mc5000-charger-controller-windows-x86_64
             ui_binary: charger-controller.exe
             cli_binary: charger-cli.exe
           - label: macos
             arch: x86_64
             runner: macos-latest
             target: x86_64-apple-darwin
-            cli_archive: charger-cli-macos-x86_64.zip
-            ui_archive: charger-controller-ui-macos-x86_64.zip
-            dmg: MC5000Charger-macos-x86_64.dmg
+            cli_package: skyrc-mc5000-charger-cli-macos-x86_64
+            ui_package: skyrc-mc5000-charger-controller-macos-x86_64
+            dmg: skyrc-mc5000-charger-controller-macos-x86_64.dmg
             ui_binary: charger-controller
             cli_binary: charger-cli
           - label: macos
             arch: arm64
             runner: macos-latest
             target: aarch64-apple-darwin
-            cli_archive: charger-cli-macos-arm64.zip
-            ui_archive: charger-controller-ui-macos-arm64.zip
-            dmg: MC5000Charger-macos-arm64.dmg
+            cli_package: skyrc-mc5000-charger-cli-macos-arm64
+            ui_package: skyrc-mc5000-charger-controller-macos-arm64
+            dmg: skyrc-mc5000-charger-controller-macos-arm64.dmg
             ui_binary: charger-controller
             cli_binary: charger-cli
 
@@ -144,11 +144,11 @@ jobs:
         run: |
           set -euo pipefail
           rm -rf dist
-          mkdir -p dist/cli
-          cp "target/${{ matrix.platform.target }}/release/${{ matrix.platform.cli_binary }}" dist/cli/
-          cp README.md LICENSE dist/cli/
-          cp packaging/common/README-cli.txt dist/cli/PACKAGE.txt
-          (cd dist && zip -r "${{ matrix.platform.cli_archive }}" cli)
+          mkdir -p "dist/${{ matrix.platform.cli_package }}"
+          cp "target/${{ matrix.platform.target }}/release/${{ matrix.platform.cli_binary }}" dist/${{ matrix.platform.cli_package }}/
+          cp README.md LICENSE dist/${{ matrix.platform.cli_package }}/
+          cp packaging/common/README-cli.txt dist/${{ matrix.platform.cli_package }}/PACKAGE.txt
+          (cd dist && zip -r "${{ matrix.platform.cli_package }}.zip" "${{ matrix.platform.cli_package }}")
 
       - name: Stage macOS CLI package
         if: runner.os == 'macOS'
@@ -156,47 +156,47 @@ jobs:
         run: |
           set -euo pipefail
           rm -rf dist
-          mkdir -p dist/cli
-          cp "target/${{ matrix.platform.target }}/release/${{ matrix.platform.cli_binary }}" dist/cli/
-          cp README.md LICENSE dist/cli/
-          cp packaging/common/README-cli.txt dist/cli/PACKAGE.txt
-          ditto -c -k --keepParent dist/cli "dist/${{ matrix.platform.cli_archive }}"
+          mkdir -p "dist/${{ matrix.platform.cli_package }}"
+          cp "target/${{ matrix.platform.target }}/release/${{ matrix.platform.cli_binary }}" dist/${{ matrix.platform.cli_package }}/
+          cp README.md LICENSE dist/${{ matrix.platform.cli_package }}/
+          cp packaging/common/README-cli.txt dist/${{ matrix.platform.cli_package }}/PACKAGE.txt
+          ditto -c -k --keepParent "dist/${{ matrix.platform.cli_package }}" "dist/${{ matrix.platform.cli_package }}.zip"
 
       - name: Stage Windows CLI package
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           Remove-Item -Recurse -Force dist -ErrorAction SilentlyContinue
-          New-Item -ItemType Directory -Path dist/cli | Out-Null
-          Copy-Item "target/${{ matrix.platform.target }}/release/${{ matrix.platform.cli_binary }}" dist/cli/
-          Copy-Item README.md, LICENSE dist/cli/
-          Copy-Item packaging/common/README-cli.txt dist/cli/PACKAGE.txt
-          Compress-Archive -Path dist/cli/* -DestinationPath "dist/${{ matrix.platform.cli_archive }}" -Force
+          New-Item -ItemType Directory -Path "dist/${{ matrix.platform.cli_package }}" | Out-Null
+          Copy-Item "target/${{ matrix.platform.target }}/release/${{ matrix.platform.cli_binary }}" dist/${{ matrix.platform.cli_package }}/
+          Copy-Item README.md, LICENSE dist/${{ matrix.platform.cli_package }}/
+          Copy-Item packaging/common/README-cli.txt dist/${{ matrix.platform.cli_package }}/PACKAGE.txt
+          Compress-Archive -Path "dist/${{ matrix.platform.cli_package }}" -DestinationPath "dist/${{ matrix.platform.cli_package }}.zip" -Force
 
       - name: Stage Linux GUI package
         if: runner.os == 'Linux'
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p dist/ui
-          cp "target/${{ matrix.platform.target }}/release/${{ matrix.platform.ui_binary }}" dist/ui/
-          cp -R img dist/ui/
-          cp README.md LICENSE dist/ui/
-          cp packaging/common/README-ui.txt dist/ui/PACKAGE.txt
-          cp packaging/linux/README.txt dist/ui/PLATFORM.txt
-          (cd dist && zip -r "${{ matrix.platform.ui_archive }}" ui)
+          mkdir -p "dist/${{ matrix.platform.ui_package }}"
+          cp "target/${{ matrix.platform.target }}/release/${{ matrix.platform.ui_binary }}" dist/${{ matrix.platform.ui_package }}/
+          cp -R img dist/${{ matrix.platform.ui_package }}/
+          cp README.md LICENSE dist/${{ matrix.platform.ui_package }}/
+          cp packaging/common/README-ui.txt dist/${{ matrix.platform.ui_package }}/PACKAGE.txt
+          cp packaging/linux/README.txt dist/${{ matrix.platform.ui_package }}/PLATFORM.txt
+          (cd dist && zip -r "${{ matrix.platform.ui_package }}.zip" "${{ matrix.platform.ui_package }}")
 
       - name: Stage Windows GUI package
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Path dist/ui -Force | Out-Null
-          Copy-Item "target/${{ matrix.platform.target }}/release/${{ matrix.platform.ui_binary }}" dist/ui/
-          Copy-Item -Recurse img dist/ui/
-          Copy-Item README.md, LICENSE dist/ui/
-          Copy-Item packaging/common/README-ui.txt dist/ui/PACKAGE.txt
-          Copy-Item packaging/windows/README.txt dist/ui/PLATFORM.txt
-          Compress-Archive -Path dist/ui/* -DestinationPath "dist/${{ matrix.platform.ui_archive }}" -Force
+          New-Item -ItemType Directory -Path "dist/${{ matrix.platform.ui_package }}" -Force | Out-Null
+          Copy-Item "target/${{ matrix.platform.target }}/release/${{ matrix.platform.ui_binary }}" dist/${{ matrix.platform.ui_package }}/
+          Copy-Item -Recurse img dist/${{ matrix.platform.ui_package }}/
+          Copy-Item README.md, LICENSE dist/${{ matrix.platform.ui_package }}/
+          Copy-Item packaging/common/README-ui.txt dist/${{ matrix.platform.ui_package }}/PACKAGE.txt
+          Copy-Item packaging/windows/README.txt dist/${{ matrix.platform.ui_package }}/PLATFORM.txt
+          Compress-Archive -Path "dist/${{ matrix.platform.ui_package }}" -DestinationPath "dist/${{ matrix.platform.ui_package }}.zip" -Force
 
       - name: Stage macOS GUI package
         if: runner.os == 'macOS'
@@ -215,15 +215,15 @@ jobs:
           mv dist/MC5000Charger.dmg "dist/${{ matrix.platform.dmg }}"
           cp packaging/common/README-ui.txt dist/README-ui.txt
           cp packaging/macos/README-unsigned.txt dist/README-unsigned.txt
-          ditto -c -k --sequesterRsrc --keepParent "dist/MC5000 Charger Controller.app" "dist/${{ matrix.platform.ui_archive }}"
+          ditto -c -k --sequesterRsrc --keepParent "dist/MC5000 Charger Controller.app" "dist/${{ matrix.platform.ui_package }}.zip"
 
       - name: Generate checksums
         if: runner.os != 'Windows'
         shell: bash
         run: |
           set -euo pipefail
-          shasum -a 256 "dist/${{ matrix.platform.cli_archive }}" | awk '{print $1}' > "dist/${{ matrix.platform.cli_archive }}.sha256"
-          shasum -a 256 "dist/${{ matrix.platform.ui_archive }}" | awk '{print $1}' > "dist/${{ matrix.platform.ui_archive }}.sha256"
+          shasum -a 256 "dist/${{ matrix.platform.cli_package }}.zip" | awk '{print $1}' > "dist/${{ matrix.platform.cli_package }}.zip.sha256"
+          shasum -a 256 "dist/${{ matrix.platform.ui_package }}.zip" | awk '{print $1}' > "dist/${{ matrix.platform.ui_package }}.zip.sha256"
           if [[ "${{ runner.os }}" == "macOS" ]]; then
             shasum -a 256 "dist/${{ matrix.platform.dmg }}" | awk '{print $1}' > "dist/${{ matrix.platform.dmg }}.sha256"
           fi
@@ -232,28 +232,28 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          (Get-FileHash "dist/${{ matrix.platform.cli_archive }}" -Algorithm SHA256).Hash.ToLower() | Set-Content "dist/${{ matrix.platform.cli_archive }}.sha256"
-          (Get-FileHash "dist/${{ matrix.platform.ui_archive }}" -Algorithm SHA256).Hash.ToLower() | Set-Content "dist/${{ matrix.platform.ui_archive }}.sha256"
+          (Get-FileHash "dist/${{ matrix.platform.cli_package }}.zip" -Algorithm SHA256).Hash.ToLower() | Set-Content "dist/${{ matrix.platform.cli_package }}.zip.sha256"
+          (Get-FileHash "dist/${{ matrix.platform.ui_package }}.zip" -Algorithm SHA256).Hash.ToLower() | Set-Content "dist/${{ matrix.platform.ui_package }}.zip.sha256"
 
       - name: Release controller artifacts
         if: github.event_name == 'release' && runner.os != 'macOS'
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            dist/${{ matrix.platform.cli_archive }}
-            dist/${{ matrix.platform.cli_archive }}.sha256
-            dist/${{ matrix.platform.ui_archive }}
-            dist/${{ matrix.platform.ui_archive }}.sha256
+            dist/${{ matrix.platform.cli_package }}.zip
+            dist/${{ matrix.platform.cli_package }}.zip.sha256
+            dist/${{ matrix.platform.ui_package }}.zip
+            dist/${{ matrix.platform.ui_package }}.zip.sha256
 
       - name: Release macOS controller artifacts
         if: github.event_name == 'release' && runner.os == 'macOS'
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            dist/${{ matrix.platform.cli_archive }}
-            dist/${{ matrix.platform.cli_archive }}.sha256
-            dist/${{ matrix.platform.ui_archive }}
-            dist/${{ matrix.platform.ui_archive }}.sha256
+            dist/${{ matrix.platform.cli_package }}.zip
+            dist/${{ matrix.platform.cli_package }}.zip.sha256
+            dist/${{ matrix.platform.ui_package }}.zip
+            dist/${{ matrix.platform.ui_package }}.zip.sha256
             dist/${{ matrix.platform.dmg }}
             dist/${{ matrix.platform.dmg }}.sha256
             dist/README-unsigned.txt
@@ -262,12 +262,12 @@ jobs:
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v7
         with:
-          name: controllers-${{ matrix.platform.label }}-${{ matrix.platform.arch }}
+          name: skyrc-mc5000-charger-${{ matrix.platform.label }}-${{ matrix.platform.arch }}
           path: |
-            dist/${{ matrix.platform.cli_archive }}
-            dist/${{ matrix.platform.cli_archive }}.sha256
-            dist/${{ matrix.platform.ui_archive }}
-            dist/${{ matrix.platform.ui_archive }}.sha256
+            dist/${{ matrix.platform.cli_package }}.zip
+            dist/${{ matrix.platform.cli_package }}.zip.sha256
+            dist/${{ matrix.platform.ui_package }}.zip
+            dist/${{ matrix.platform.ui_package }}.zip.sha256
             dist/${{ matrix.platform.dmg }}
             dist/${{ matrix.platform.dmg }}.sha256
             dist/README-unsigned.txt
