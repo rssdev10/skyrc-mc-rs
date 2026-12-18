@@ -38,7 +38,7 @@ jobs:
 
       - name: Release protocol package
         if: github.event_name == 'release'
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: |
             dist/${{ steps.protocol.outputs.crate_name }}
@@ -237,7 +237,7 @@ jobs:
 
       - name: Release controller artifacts
         if: github.event_name == 'release' && runner.os != 'macOS'
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: |
             dist/${{ matrix.platform.cli_package }}.zip
@@ -247,7 +247,7 @@ jobs:
 
       - name: Release macOS controller artifacts
         if: github.event_name == 'release' && runner.os == 'macOS'
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: |
             dist/${{ matrix.platform.cli_package }}.zip
