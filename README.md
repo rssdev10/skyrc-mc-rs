@@ -1,8 +1,60 @@
 # MC5000 Charger Controller
 
-A cross-platform Rust workspace for controlling the SkyRC MC5000 4-slot intelligent battery charger via Bluetooth Low Energy.
+A desktop app (GUI), a command-line tool and a Rust library for controlling the SkyRC MC5000
+4-slot battery charger over Bluetooth Low Energy, on **Windows, macOS and Linux**.
 
 This project results from reverse‑engineering the SkyRC Android application's BLE protocol, with assistance from AI.
+
+## At a glance
+
+- **Ready-to-run downloads, no Rust needed.** Every [release](https://github.com/rssdev10/skyrc-mc-rs/releases/latest)
+  has prebuilt GUI and CLI binaries for Windows (x86-64), macOS (Apple Silicon and Intel, also as
+  a `.dmg`) and Linux (x86-64). Unzip and run. Building from source is optional.
+- **Full charger control, not only monitoring.** Start and stop any slot in every mode
+  (Charge, Storage, Discharge, Cycle, Refresh, Break-in) for all ten chemistries the charger
+  supports: Li-Ion, Li-Ion HV, LiFePO4, LTO, Na-Ion, NiMH, NiCd, eneloop, NiZn and RAM. The
+  charger confirms every start and stop, and the app shows only what the charger reports.
+- **Safety checks.** The Configure dialog refuses a chemistry that the cell's resting voltage
+  rules out, and refuses modes the chemistry does not support. Auto and Smart charging never pick
+  a profile that could overcharge a cell.
+- **Auto and Smart charging.** Detect each cell's chemistry; Smart also measures internal
+  resistance and picks the current from it, flagging worn cells.
+- **Live readings and data.** Per slot: voltage, current, capacity, internal resistance, elapsed
+  time, phase and the charger's error messages; a live voltage/current graph that fills gaps
+  from the charger's own history; recorded data exported to CSV (per-second or every sample).
+  The status frame's temperature field is decoded and shown when the charger reports one (the
+  units tested so far report 0).
+- **Stock firmware.** Works with the charger's unmodified firmware; tested on firmware 1.82 and
+  1.83. No firmware update or change is needed or made.
+- **Scriptable.** The `charger-cli` tool and the GUI's headless mode run from scripts; the
+  [`skyrc-mc5000`](https://crates.io/crates/skyrc-mc5000) library on crates.io lets you build
+  your own tools.
+
+Names: the repository is `skyrc-mc-rs`; the GUI is `charger-controller` (`MC5000Charger.app`
+on macOS); the CLI is `charger-cli`; the library is `skyrc-mc5000`.
+
+## Download
+
+Get the latest release from the
+[Releases page](https://github.com/rssdev10/skyrc-mc-rs/releases/latest):
+
+| System | GUI | CLI |
+|--------|-----|-----|
+| Windows 10/11, x86-64 | `charger-controller-ui-windows-x86_64.zip` | `charger-cli-windows-x86_64.zip` |
+| macOS, Apple Silicon | `MC5000Charger-macos-arm64.dmg` or `charger-controller-ui-macos-arm64.zip` | `charger-cli-macos-arm64.zip` |
+| macOS, Intel | `MC5000Charger-macos-x86_64.dmg` or `charger-controller-ui-macos-x86_64.zip` | `charger-cli-macos-x86_64.zip` |
+| Linux, x86-64 | `charger-controller-ui-linux-x86_64.zip` | `charger-cli-linux-x86_64.zip` |
+
+The macOS zips hold `MC5000Charger.app`. Releases up to v0.3.1 have a single `MC5000Charger.dmg`,
+an Intel build; on Apple Silicon use the `-arm64.zip` from those releases.
+
+Each file has a `.sha256` checksum next to it. The computer needs Bluetooth LE. The macOS builds
+are not signed; see `README-unsigned.txt` in the release. Close the official SkyRC app on your
+phone first: the charger accepts one connection at a time.
+
+## Known issues
+
+See [GitHub issues](https://github.com/rssdev10/skyrc-mc-rs/issues).
 
 
 ## Project Structure
@@ -341,8 +393,8 @@ Generated assets are separated into:
 
 - `skyrc-mc5000` crate package
 - `charger-cli` portable archives for Linux, Windows, and macOS
-- `charger-controller` portable archives for Linux and Windows
-- `MC5000Charger.app` zipped bundle and `MC5000Charger.dmg` for macOS
+- `charger-controller` portable archives for Linux and Windows (`charger-controller-ui-*.zip`)
+- `MC5000Charger.app` zipped bundle (`charger-controller-ui-macos-*.zip`) and `MC5000Charger-macos-<arch>.dmg` for macOS
 
 Packaging metadata and auxiliary files live in `packaging/`, including the macOS bundling script at `packaging/macos/create_app_bundle.sh`.
 
