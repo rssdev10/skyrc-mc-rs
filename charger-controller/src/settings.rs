@@ -45,6 +45,9 @@ pub struct Settings {
     /// Roll window in seconds.
     #[serde(default = "default_graph_window_s")]
     pub graph_window_s: u32,
+    /// The CSV the Export button writes.
+    #[serde(default)]
+    pub export_mode: crate::export::ExportMode,
 }
 
 impl Default for Settings {
@@ -56,6 +59,7 @@ impl Default for Settings {
             last_device_id: None,
             graph_time_mode: GraphTimeMode::default(),
             graph_window_s: DEFAULT_GRAPH_WINDOW_S,
+            export_mode: crate::export::ExportMode::default(),
         }
     }
 }
@@ -65,5 +69,9 @@ pub fn load() -> Settings {
 }
 
 pub fn save(s: &Settings) -> Result<(), confy::ConfyError> {
+    // Unit tests drive `update()`, which saves; they must not rewrite the user's settings.
+    if cfg!(test) {
+        return Ok(());
+    }
     crate::config_store::store(CFG, s)
 }

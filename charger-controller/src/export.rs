@@ -16,15 +16,28 @@ pub enum ExportError {
     NoData,
 }
 
-/// Export mode selection
-#[allow(dead_code)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+/// Which CSV the data bar's Export button writes (picked next to it, saved in the settings).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub enum ExportMode {
     /// Time-aligned format: all slots in one row, averaged per second (default)
     #[default]
     TimeAligned,
     /// Raw format: all individual samples with full detail
     AllSamples,
+}
+
+impl ExportMode {
+    pub const ALL: [ExportMode; 2] = [ExportMode::TimeAligned, ExportMode::AllSamples];
+}
+
+impl std::fmt::Display for ExportMode {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let label = match self {
+            ExportMode::TimeAligned => crate::i18n::t!("data.export_aligned"),
+            ExportMode::AllSamples => crate::i18n::t!("data.export_all"),
+        };
+        f.write_str(&label)
+    }
 }
 
 /// Export format trait for different output formats

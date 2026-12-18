@@ -24,7 +24,7 @@
 
 use chrono::{DateTime, Local, Utc};
 use iced::widget::canvas::{self, stroke::LineDash, Frame, Geometry, Path, Stroke, Text};
-use iced::widget::{button, canvas as canvas_widget, column, container, row, text, text_input};
+use iced::widget::{button, canvas as canvas_widget, row, text, text_input};
 use iced::{alignment, mouse, Color, Element, Length, Point, Rectangle, Size, Theme};
 
 use crate::app::AppMessage;
@@ -82,9 +82,12 @@ pub struct GraphOptions<'a> {
     pub window_input: &'a str,
     /// Set by Clear: older samples are not drawn.
     pub epoch: Option<DateTime<Utc>>,
+    /// Clear was pressed: the bar asks for confirmation.
+    pub confirm_clear: bool,
 }
 
-pub fn view<'a>(
+/// The graph of the selected slot; fills the space it is given.
+pub fn chart<'a>(
     data_logger: &'a DataLogger,
     selected_slot: Option<usize>,
     options: GraphOptions<'a>,
@@ -92,15 +95,36 @@ pub fn view<'a>(
     let samples = selected_slot.map_or(&[][..], |i| {
         data_logger.get_measurements_for_slot(SlotId(i))
     });
-    let chart = canvas_widget(GraphCanvas {
+    canvas_widget(GraphCanvas {
         samples,
         selected_slot,
         options,
         now: Utc::now(),
     })
     .width(Length::Fill)
-    .height(Length::Fill);
+    .height(Length::Fill)
+    .into()
+}
 
+/// The graph's own controls, for the bar under it: Roll / Infinite, the Roll window and
+/// Clear.
+pub fn controls(options: GraphOptions<'_>) -> Element<'_, AppMessage> {
+    if options.confirm_clear {
+        return row![
+            text(t!("graph.clear_confirm").to_string()).size(12),
+            button(text(t!("graph.clear").to_string()).size(12))
+                .on_press(AppMessage::GraphClear)
+                .style(button::danger)
+                .padding([2, 8]),
+            button(text(t!("btn.cancel").to_string()).size(12))
+                .on_press(AppMessage::GraphClearCancel)
+                .style(button::secondary)
+                .padding([2, 8]),
+        ]
+        .spacing(6)
+        .align_y(iced::Alignment::Center)
+        .into();
+    }
     let mode_label = match options.mode {
         GraphTimeMode::Roll => t!("graph.mode_roll"),
         GraphTimeMode::Infinite => t!("graph.mode_infinite"),
@@ -126,23 +150,14 @@ pub fn view<'a>(
                     .padding([2, 8]),
             );
     }
-    toolbar = toolbar.push(
-        button(text(t!("graph.clear").to_string()).size(12))
-            .on_press(AppMessage::GraphClear)
-            .style(button::danger)
-            .padding([2, 8]),
-    );
-    if let (Some(first), Some(last)) = (samples.first(), samples.last()) {
-        let span = (last.timestamp - first.timestamp).num_seconds();
-        toolbar = toolbar
-            .push(text(t!("graph.recorded", span = fmt_duration(span)).to_string()).size(11));
-    }
-
-    container(column![chart, toolbar].spacing(4))
-        .style(container::bordered_box)
-        .width(Length::Fill)
-        .height(Length::Fill)
-        .padding(5)
+    // Red like Delete all…: what it hides cannot be brought back into the graph.
+    toolbar
+        .push(
+            button(text(t!("graph.clear").to_string()).size(12))
+                .on_press(AppMessage::GraphClearRequest)
+                .style(button::danger)
+                .padding([2, 8]),
+        )
         .into()
 }
 
@@ -759,7 +774,7 @@ fn fmt_offset(secs: i64) -> String {
 }
 
 /// Compact duration, e.g. `1h02m`, `2m05s`, `45s`.
-fn fmt_duration(secs: i64) -> String {
+pub(crate) fn fmt_duration(secs: i64) -> String {
     let secs = secs.max(0);
     if secs >= 3600 {
         format!("{}h{:02}m", secs / 3600, (secs % 3600) / 60)
@@ -863,6 +878,7 @@ mod tests {
             window_s: 10,
             window_input: "10",
             epoch: None,
+            confirm_clear: false,
         };
         let cutoff = visible_cutoff(at(100), options);
         assert_eq!(visible_samples(&samples, cutoff).len(), 10);

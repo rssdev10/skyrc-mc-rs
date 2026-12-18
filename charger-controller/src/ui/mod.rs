@@ -14,6 +14,22 @@ use crate::data::DataLogger;
 
 use components::{device_panel, slot_panel, graph_panel, data_panel};
 
+/// Height of a slot card: header, readings and the button row.
+const SLOT_CARD_HEIGHT: f32 = 216.0;
+/// The same with room for a one- or two-line notice under the header.
+const SLOT_CARD_HEIGHT_WITH_NOTICE: f32 = 240.0;
+
+/// App state the data bar under the graph shows.
+#[derive(Debug, Clone, Copy)]
+pub struct DataBarState {
+    /// The graph area shows the event stream instead of the graph.
+    pub show_events: bool,
+    /// Delete all… was pressed: the bar asks for confirmation.
+    pub confirm_delete: bool,
+    /// The CSV the Export button writes.
+    pub export_mode: crate::export::ExportMode,
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn main_view<'a>(
     device_names: Vec<String>,
@@ -27,7 +43,7 @@ pub fn main_view<'a>(
     scanning: bool,
     selected_slot: Option<usize>,
     config_dialog_state: &'a Option<components::config_dialog::ConfigDialogState>,
-    show_detailed_stats: bool,
+    data_bar: DataBarState,
     profile_store: &'a crate::profiles::ProfileStore,
     buttons_locked: bool,
     slot_command_pending: &'a [Option<(Instant, SlotState)>; 4],
@@ -51,15 +67,35 @@ pub fn main_view<'a>(
     // Slots section with Auto/Smart/Stop buttons in the header row
     let slots_section = create_slots_section(slots, slot_configs, configuring_slot, connection_status, selected_slot, buttons_locked, slot_command_pending, slot_notices);
 
-    // Data panel (stats + export) on the left, graph fills the rest
-    let data_section = data_panel::view(data_logger, show_detailed_stats);
-    let graph_section = graph_panel::view(data_logger, selected_slot, graph_options);
+    // The graph (or the event stream) fills the rest; one bar under it holds the graph's
+    // controls and the recording's summary, export and delete.
+    let recording = matches!(connection_status, ConnectionStatus::Connected);
+    let body = if data_bar.show_events {
+        data_panel::events(data_logger)
+    } else {
+        graph_panel::chart(data_logger, selected_slot, graph_options)
+    };
+    let mut bar = row![data_panel::view_switch(data_bar.show_events)]
+        .spacing(6)
+        .align_y(iced::Alignment::Center);
+    // The graph's controls only with the graph, set apart from the switch. While Clear or
+    // Delete all… asks for confirmation, the bar shows only that question, which needs room.
+    if !data_bar.show_events && !data_bar.confirm_delete {
+        bar = bar
+            .push(iced::widget::Space::new().width(Length::Fixed(16.0)))
+            .push(graph_panel::controls(graph_options));
+    }
+    if !graph_options.confirm_clear {
+        bar = bar
+            .push(iced::widget::space::horizontal())
+            .push(data_panel::bar(data_logger, data_bar, recording));
+    }
 
-    let bottom_section = row![
-        container(data_section).width(Length::Fixed(280.0)).height(Length::Fill),
-        graph_section,
-    ]
-    .spacing(10);
+    let bottom_section = container(column![body, bar].spacing(4))
+        .style(container::bordered_box)
+        .width(Length::Fill)
+        .height(Length::Fill)
+        .padding(5);
 
     let content = column![
         device_section,
@@ -148,6 +184,13 @@ fn create_slots_section<'a>(
     .spacing(5)
     .align_y(iced::Center);
 
+    // All cards are equally tall: just the readings and the button, or room for a notice
+    // line as soon as any slot shows one.
+    let card_height = if slot_notices.iter().any(Option::is_some) {
+        SLOT_CARD_HEIGHT_WITH_NOTICE
+    } else {
+        SLOT_CARD_HEIGHT
+    };
     let slot_views: Vec<Element<AppMessage>> = slots
         .iter()
         .enumerate()
@@ -160,7 +203,7 @@ fn create_slots_section<'a>(
                 .map(|(t, _)| t.elapsed().as_secs() < 10)
                 .unwrap_or(false);
             let notice = slot_notices[idx].as_deref();
-            slot_panel::view(slot, config, is_configuring, is_connected, is_selected, idx, cmd_pending, notice)
+            slot_panel::view(slot, config, is_configuring, is_connected, is_selected, idx, cmd_pending, notice, card_height)
         })
         .collect();
 
